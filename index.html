@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="lv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Attēlu kvalitātes salīdzinātājs</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#f4f5f7;--card:#fff;--line:#d5d9e0;--text:#1a1f26;--muted:#5a6572;--a:#2a64a8;--b:#b86e12;--err:#b3382c;--btn:#1a1f26;--btnt:#fff}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#13151a;--card:#1c1f26;--line:#323843;--text:#e7e9ec;--muted:#98a0ab;--a:#6aa8e6;--b:#e0a458;--err:#e5826f;--btn:#e7e9ec;--btnt:#13151a}}
+:root[data-theme="dark"]{--bg:#13151a;--card:#1c1f26;--line:#323843;--text:#e7e9ec;--muted:#98a0ab;--a:#6aa8e6;--b:#e0a458;--err:#e5826f;--btn:#e7e9ec;--btnt:#13151a}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;padding:24px 16px 48px}
+main{max-width:860px;margin:0 auto}
+h1{font-size:22px;margin:0 0 6px;font-weight:650}
+.sub{color:var(--muted);margin:0 0 22px;max-width:68ch}
+.slots{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:600px){.slots{grid-template-columns:1fr}}
+.slot{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px}
+.slot h2{font-size:14px;margin:0 0 10px;font-weight:600;border-left:4px solid;padding-left:8px}
+.s1 h2{border-color:var(--a)}.s2 h2{border-color:var(--b)}
+.drop{position:relative;display:flex;align-items:center;justify-content:center;min-height:170px;border:1.5px dashed var(--line);border-radius:6px;cursor:pointer;color:var(--muted);overflow:hidden;text-align:center;padding:8px}
+.drop:hover{border-color:var(--text)}
+.drop input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0}
+.drop img{max-width:100%;max-height:230px;object-fit:contain}
+.fn{font-size:12px;color:var(--muted);margin-top:8px;word-break:break-all;min-height:18px}
+button{display:block;margin:20px auto 0;background:var(--btn);color:var(--btnt);border:0;border-radius:6px;padding:11px 26px;font:600 15px system-ui,sans-serif;cursor:pointer}
+button:disabled{opacity:.35;cursor:not-allowed}
+button:focus-visible,.drop:focus-within{outline:2px solid var(--a);outline-offset:2px}
+#msg{color:var(--err);text-align:center;margin-top:14px;min-height:20px}
+.res{margin-top:22px}
+.res h3{font-size:14px;margin:22px 0 8px;font-weight:600}
+.tw{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:8px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:9px 13px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left;color:var(--muted)}
+tr:last-child td{border-bottom:0}
+th{font-weight:600}.h1{color:var(--a)}.h2{color:var(--b)}
+td{font-variant-numeric:tabular-nums}
+.note{color:var(--muted);font-size:12.5px;margin-top:14px;max-width:72ch}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>Attēlu kvalitātes salīdzinātājs</h1>
+<p class="sub">Salīdziniet divus attēlus (piemēram, mākslīgā intelekta un manuāli apstrādātu) pēc spilgtuma, kontrasta, piesātinājuma, asuma, trokšņa, PSNR un SSIM. Attēli netiek nosūtīti uz serveri, visi aprēķini notiek jūsu ierīcē.</p>
+<div class="slots">
+ <div class="slot s1"><h2>1. attēls</h2>
+  <label class="drop"><span id="t1">Izvēlieties attēlu</span><img id="p1" alt="1. attēla priekšskatījums" hidden><input type="file" id="f1" accept="image/*"></label>
+  <div class="fn" id="n1"></div></div>
+ <div class="slot s2"><h2>2. attēls</h2>
+  <label class="drop"><span id="t2">Izvēlieties attēlu</span><img id="p2" alt="2. attēla priekšskatījums" hidden><input type="file" id="f2" accept="image/*"></label>
+  <div class="fn" id="n2"></div></div>
+</div>
+<button id="go" disabled>Salīdzināt kvalitāti</button>
+<div id="msg" role="alert"></div>
+<div class="res" id="res" hidden>
+ <h3>Individuālie rādītāji</h3>
+ <div class="tw"><table><thead><tr><th>Rādītājs</th><th class="h1">1. attēls</th><th class="h2">2. attēls</th></tr></thead><tbody id="tb1"></tbody></table></div>
+ <h3>Salīdzinošās metrikas</h3>
+ <div class="tw"><table><thead><tr><th>Salīdzinājums</th><th>PSNR (dB)</th><th>SSIM</th></tr></thead><tbody id="tb2"></tbody></table></div>
+ <p class="note" id="note"></p>
+</div>
+</main>
+
+<script>
+/* Aprēķinu funkcijas (tās pašas formulas, kas Python programmā) */
+function vis(d,w,h){
+ const n=w*h,g=new Uint8Array(n);let s=0,sat=0;
+ for(let i=0,p=0;p<n;i+=4,p++){
+  const r=d[i],gg=d[i+1],b=d[i+2],v=(r*19595+gg*38470+b*7471+32768)>>16;
+  g[p]=v;s+=v;const mx=Math.max(r,gg,b),mn=Math.min(r,gg,b);sat+=mx?Math.floor((mx-mn)*255/mx):0;
+ }
+ const mean=s/n;let vv=0;for(let p=0;p<n;p++){const t=g[p]-mean;vv+=t*t;}
+ let ls=0,lq=0,ns=0,nq=0;
+ for(let y=0;y<h;y++){
+  const y0=Math.max(y-1,0)*w,y1=y*w,y2=Math.min(y+1,h-1)*w;
+  for(let x=0;x<w;x++){
+   const xl=Math.max(x-1,0),xr=Math.min(x+1,w-1),c=g[y1+x],up=g[y0+x],dn=g[y2+x],lf=g[y1+xl],rt=g[y1+xr];
+   const L=up+dn+lf+rt-4*c;ls+=L;lq+=L*L;
+   const m=(g[y0+xl]+up+g[y0+xr]+lf+c+rt+g[y2+xl]+dn+g[y2+xr])/9,e=c-m;ns+=e;nq+=e*e;
+  }
+ }
+ return{g,sp:mean,ko:Math.sqrt(vv/n),pi:sat/n/255*100,as:lq/n-(ls/n)*(ls/n),tr:Math.sqrt(nq/n-(ns/n)*(ns/n))};
+}
+function mseOf(a,b){let s=0;for(let i=0;i<a.length;i++){const t=a[i]-b[i];s+=t*t;}return s/a.length;}
+function ssimOf(a,b,w,h){
+ const W=7,N=49,C1=(0.01*255)**2,C2=(0.03*255)**2;
+ const cx=new Float64Array(w),cy=new Float64Array(w),cxx=new Float64Array(w),cyy=new Float64Array(w),cxy=new Float64Array(w);
+ const row=(r,k)=>{for(let x=0;x<w;x++){const i=r*w+x,p=a[i],q=b[i];cx[x]+=k*p;cy[x]+=k*q;cxx[x]+=k*p*p;cyy[x]+=k*q*q;cxy[x]+=k*p*q;}};
+ let tot=0,cnt=0;
+ for(let r=0;r<W-1;r++)row(r,1);
+ for(let r=0;r+W<=h;r++){
+  row(r+W-1,1);
+  let sx=0,sy=0,sxx=0,syy=0,sxy=0;
+  for(let x=0;x<W;x++){sx+=cx[x];sy+=cy[x];sxx+=cxx[x];syy+=cyy[x];sxy+=cxy[x];}
+  for(let x=0;x+W<=w;x++){
+   if(x>0){const o=x-1,m=x+W-1;sx+=cx[m]-cx[o];sy+=cy[m]-cy[o];sxx+=cxx[m]-cxx[o];syy+=cyy[m]-cyy[o];sxy+=cxy[m]-cxy[o];}
+   const ux=sx/N,uy=sy/N,vx=sxx/N-ux*ux,vy=syy/N-uy*uy,vxy=sxy/N-ux*uy;
+   tot+=((2*ux*uy+C1)*(2*vxy+C2))/((ux*ux+uy*uy+C1)*(vx+vy+C2));cnt++;
+  }
+  row(r,-1);
+ }
+ return tot/cnt;
+}
+/* Pillow LANCZOS samazināšana (tā pati aprēķina shēma kā Image.resize) */
+const cl=v=>v<0?0:v>255?255:v;
+function lz(x){if(x<=-3||x>=3)return 0;if(x===0)return 1;const p=Math.PI*x,q=p/3;return Math.sin(p)/p*Math.sin(q)/q;}
+function coeffs(n,m){
+ const sc=n/m,fs=Math.max(sc,1),sup=3*fs,K=[],S=[];
+ for(let o=0;o<m;o++){
+  const c=(o+0.5)*sc,a=Math.max(Math.trunc(c-sup+0.5),0),b=Math.min(Math.trunc(c+sup+0.5),n),w=[];let t=0;
+  for(let x=0;x<b-a;x++){const v=lz((x+a-c+0.5)/fs);w.push(v);t+=v;}
+  K.push(w.map(v=>{const u=t?v/t:v;return Math.trunc(u*4194304+(u<0?-0.5:0.5));}));S.push(a);
+ }
+ return[K,S];
+}
+function lanczos(s,iw,ih,ow,oh){
+ const[kx,sx]=coeffs(iw,ow),[ky,sy]=coeffs(ih,oh),t=new Uint8Array(ow*ih*4),o=new Uint8Array(ow*oh*4);
+ for(let y=0;y<ih;y++)for(let x=0;x<ow;x++){
+  const k=kx[x],a=sx[x];let r=2097152,g=r,b=r;
+  for(let j=0;j<k.length;j++){const i=(y*iw+a+j)*4,w=k[j];r+=s[i]*w;g+=s[i+1]*w;b+=s[i+2]*w;}
+  const p=(y*ow+x)*4;t[p]=cl(r>>22);t[p+1]=cl(g>>22);t[p+2]=cl(b>>22);t[p+3]=255;
+ }
+ for(let y=0;y<oh;y++){const k=ky[y],a=sy[y];for(let x=0;x<ow;x++){
+  let r=2097152,g=r,b=r;
+  for(let j=0;j<k.length;j++){const i=((a+j)*ow+x)*4,w=k[j];r+=t[i]*w;g+=t[i+1]*w;b+=t[i+2]*w;}
+  const p=(y*ow+x)*4;o[p]=cl(r>>22);o[p+1]=cl(g>>22);o[p+2]=cl(b>>22);o[p+3]=255;
+ }}
+ return o;
+}
+</script>
+<script>
+const $=id=>document.getElementById(id),F={},B={},urls={};
+const showErr=m=>{$('msg').textContent='Kļūda: '+m;};
+window.addEventListener('error',e=>showErr(e.message));
+window.addEventListener('unhandledrejection',e=>showErr((e.reason&&e.reason.message)||e.reason));
+const dm=b=>[b.naturalWidth||b.width,b.naturalHeight||b.height];
+const readURL=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>no(new Error('failu neizdevās nolasīt'));r.readAsDataURL(f);});
+async function decode(f){
+ let why='';
+ if(window.createImageBitmap)for(const o of [{imageOrientation:'from-image',colorSpaceConversion:'none'},{imageOrientation:'from-image'},{}]){
+  try{return await createImageBitmap(f,o);}catch(e){why=e.message||e.name;}
+ }
+ const u=await readURL(f),i=new Image();
+ await new Promise((ok,no)=>{i.onload=ok;i.onerror=()=>no(new Error('attēlu neizdevās atvērt'+(why?' ('+why+')':'')));i.src=u;});
+ return i;
+}
+function thumb(s,w,h){const r=Math.min(1,400/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*r);c.height=Math.round(h*r);c.getContext('2d').drawImage(s,0,0,c.width,c.height);return c.toDataURL('image/jpeg',0.85);}
+function rgba(s,w,h){
+ const c=document.createElement('canvas');c.width=w;c.height=h;
+ const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(s,0,0,w,h);
+ const d=x.getImageData(0,0,w,h).data;c.width=c.height=0;return d;
+}
+function fit(s,w,h,mw,mh){const d=rgba(s,w,h);return(w===mw&&h===mh)?d:lanczos(d,w,h,mw,mh);}
+function take(k,f){
+ if(!f)return;F[k]=f;$('res').hidden=true;$('msg').textContent='';
+ const kb=f.name+' · '+(f.size/1000).toFixed(1)+' KB';$('n'+k).textContent=kb+' · notiek ielāde…';$('go').disabled=true;
+ f.arrayBuffer().then(buf=>{const bl=new Blob([buf],{type:f.type||'image/jpeg'});return decode(bl).then(b=>{B[k]=bl;return b;});}).then(b=>{const d=dm(b);try{$('p'+k).src=thumb(b,d[0],d[1]);$('p'+k).hidden=false;$('t'+k).hidden=true;}catch(e){}if(b.close)b.close();$('n'+k).textContent=kb+' · '+d[0]+' × '+d[1]+' px · ielādēts';})
+  .catch(e=>{F[k]=null;$('n'+k).textContent=kb+' · kļūda: '+e.message;})
+  .finally(()=>{$('go').disabled=!(F[1]&&F[2]);});
+}
+[1,2].forEach(k=>{
+ const inp=$('f'+k),box=inp.parentElement;
+ inp.addEventListener('change',()=>take(k,inp.files[0]));
+ box.addEventListener('dragover',e=>e.preventDefault());
+ box.addEventListener('drop',e=>{e.preventDefault();take(k,e.dataTransfer.files[0]);});
+});
+const fm=(x,d)=>x.toLocaleString('lv-LV',{minimumFractionDigits:d,maximumFractionDigits:d});
+const tr=(a,b,c)=>`<tr><td>${a}</td><td>${b}</td><td>${c}</td></tr>`;
+$('go').onclick=async()=>{
+ const btn=$('go'),msg=$('msg');msg.textContent='';$('res').hidden=true;btn.disabled=true;btn.textContent='Aprēķina…';
+ try{
+  let i1,i2;
+  try{i1=await decode(B[1]);i2=await decode(B[2]);}catch(e){throw new Error('Kļūda: neizdevās atvērt kādu no attēliem ('+e.message+').');}
+  const[w1,h1]=dm(i1),[w2,h2]=dm(i2);
+  const first=w1*h1<=w2*h2,mw=first?w1:w2,mh=first?h1:h2,lw=first?w2:w1,lh=first?h2:h1;
+  if(lw<mw||lh<mh)throw new Error('Kļūda: neviens attēls nav mazāks abās dimensijās.');
+  if(Math.abs((lw/lh)/(mw/mh)-1)>0.01)throw new Error('Kļūda: attēliem ir atšķirīgas malu attiecības.');
+  if(mw<7||mh<7)throw new Error('Kļūda: attēls ir pārāk mazs SSIM aprēķinam.');
+  await new Promise(r=>setTimeout(r,30));
+  let v1,v2;
+  try{v1=vis(fit(i1,w1,h1,mw,mh),mw,mh);v2=vis(fit(i2,w2,h2,mw,mh),mw,mh);}
+  catch(e){throw new Error('Kļūda: attēls ir pārāk liels šim pārlūkam. Izmēģiniet citu pārlūku vai mazāku attēlu.');}
+  if(i1.close)i1.close();if(i2.close)i2.close();
+  const mse=mseOf(v1.g,v2.g),psnr=mse===0?Infinity:10*Math.log10(255*255/mse),ss=ssimOf(v1.g,v2.g,mw,mh);
+  $('tb1').innerHTML=
+   tr('Izšķirtspēja',w1+' × '+h1,w2+' × '+h2)+
+   tr('Faila izmērs (KB)',fm(F[1].size/1000,1),fm(F[2].size/1000,1))+
+   tr('Spilgtums',fm(v1.sp,2),fm(v2.sp,2))+tr('Kontrasts',fm(v1.ko,2),fm(v2.ko,2))+
+   tr('Piesātinājums (%)',fm(v1.pi,2),fm(v2.pi,2))+tr('Asums',fm(v1.as,2),fm(v2.as,2))+
+   tr('Trokšņa novērtējums',fm(v1.tr,3),fm(v2.tr,3));
+  $('tb2').innerHTML=tr('1. attēls – 2. attēls',psnr===Infinity?'∞ (identiski)':fm(psnr,2),fm(ss,4));
+  $('note').textContent='Vizuālie rādītāji, PSNR un SSIM aprēķināti '+(w1===w2&&h1===h2?'sākotnējā izšķirtspējā ('+mw+' × '+mh+'), jo attēlu izmēri ir vienādi un samazināšana netika veikta.':'mazākā attēla izšķirtspējā ('+mw+' × '+mh+'); '+(first?'2.':'1.')+' attēls samazināts no '+lw+' × '+lh+' ar Lanczos metodi, tāpat kā Python programmā (Pillow).')+' Formulas ir tādas pašas kā Python programmā.';
+  $('res').hidden=false;
+ }catch(e){msg.textContent=e.message;}
+ btn.disabled=false;btn.textContent='Salīdzināt kvalitāti';
+};
+</script>
+</body>
+</html>
